@@ -9,7 +9,8 @@
     "preview": "vite preview",
     "test": "vitest",
     "test:run": "vitest run",
-    "test:coverage": "vitest run --coverage"
+    "test:coverage": "vitest run --coverage",
+    "test:e2e": "playwright test --config e2e/playwright.config.js"
   },
   "dependencies": {
     "@netlify/blobs": "^10.7.13",
@@ -26,6 +27,7 @@
     "vue-spinner": "^1.0.4"
   },
   "devDependencies": {
+    "@playwright/test": "^1.58.2",
     "@vitejs/plugin-vue": "^6.0.1",
     "@vitest/coverage-v8": "^4.1.12",
     "@vue/test-utils": "^2.4.6",

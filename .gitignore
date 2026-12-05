@@ -35,3 +35,6 @@ coverage/
 
 # Deno lock file
 deno.lock
+
+# Playwright output (npm run test:e2e)
+test-results/
