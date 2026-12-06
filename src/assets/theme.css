@@ -21,6 +21,11 @@
 *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
 
 html, body { background: var(--bg); }
+/* T-0636 round 8: when Tab (or a screen reader) moves to a link or button near the bottom,
+   the page scrolls it above the fixed bottom nav and the Google Analytics question. Before,
+   e.g. Me's "Sign out" and Today's "Ask the coach" got focus while hidden under the nav.
+   Only scrolling to a focused element uses this; nothing moves at rest. */
+html { scroll-padding-bottom: calc(var(--nav-h) + var(--safe) + var(--consent-room, 0px) + 8px); }
 body {
   color: var(--ink);
   font: 400 16px/1.5 var(--sans);

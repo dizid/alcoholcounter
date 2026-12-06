@@ -4,8 +4,8 @@
 <template>
   <Teleport to="body">
     <Transition name="sheet">
-      <div v-if="open" class="dim" @click.self="close">
-        <div class="sheet" role="dialog" aria-modal="true" :aria-labelledby="titleId">
+      <div v-if="open" class="dim" @click.self="close" @keydown.escape="close">
+        <div ref="sheetEl" class="sheet" role="dialog" aria-modal="true" :aria-labelledby="titleId" tabindex="-1">
           <div class="handle" aria-hidden="true"></div>
           <h2 :id="titleId">{{ editing ? 'Edit drink' : 'Add a drink' }}</h2>
 
@@ -78,7 +78,7 @@
 </template>
 
 <script setup>
-import { reactive, ref, computed, watch } from 'vue'
+import { reactive, ref, computed, watch, nextTick, onBeforeUnmount } from 'vue'
 import AppIcon from './ui/AppIcon.vue'
 import { DRINK_TYPES, SIZES, TRIGGERS, MOODS, stdFor, iconFor } from '../lib/drinks'
 import { formatStd, timeOfDay } from '../lib/day'
@@ -142,6 +142,39 @@ watch(() => props.open, isOpen => {
   error.value = ''
 })
 
+// T-0636 round 8: keyboard and screen-reader users stay in the sheet while it is open.
+// Focus moves into it, the page behind is inert (Tab can't reach the dimmed page; before,
+// Shift+Tab walked out of the sheet into the page and the bottom nav), Escape closes it
+// (template), and focus goes back to the button that opened it.
+const sheetEl = ref(null)
+let opener = null
+
+// The app's root (#app) holds every screen; the sheet itself is teleported outside it
+function setPageInert(on) {
+  document.getElementById('app')?.toggleAttribute('inert', on)
+}
+
+watch(() => props.open, async isOpen => {
+  if (isOpen) {
+    opener = document.activeElement
+    setPageInert(true)
+    await nextTick()
+    sheetEl.value?.focus({ preventScroll: true })
+    return
+  }
+  setPageInert(false)
+  // Back to the opener if focus was in the sheet and the opener still exists (a deleted drink's row doesn't)
+  const active = document.activeElement
+  const focusInSheet = !active || active === document.body || Boolean(sheetEl.value?.contains(active))
+  if (focusInSheet && opener?.isConnected) opener.focus({ preventScroll: true })
+  opener = null
+})
+
+// Leaving the screen with the sheet open (e.g. the phone's Back button) must not leave the app inert
+onBeforeUnmount(() => {
+  if (props.open) setPageInert(false)
+})
+
 function close() {
   if (!saving.value) emit('close')
 }
@@ -189,6 +222,8 @@ async function save() {
   background: var(--surface); border-radius: 18px 18px 0 0;
   padding: 12px 20px calc(20px + var(--safe));
 }
+/* Focus lands on the sheet itself when it opens (T-0636 round 8); the open sheet is the cue, no ring */
+.sheet:focus { outline: none; }
 .handle { width: 36px; height: 4px; border-radius: 999px; background: rgba(255, 240, 220, .18); margin: 0 auto 16px; }
 h2 { margin-bottom: 16px; }
 .tiles { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
