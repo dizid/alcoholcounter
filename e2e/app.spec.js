@@ -118,4 +118,40 @@ test.describe('signed in', () => {
     await expect(numbers).toContainText('Stress')
     expect(expected.topTrigger?.name).toBe('Stress')
   })
+
+  // T-0636 round 8: keyboard users
+  test('Tab to "Sign out" on Me scrolls it above the bottom nav', async ({ page }) => {
+    await page.goto('/me')
+    const signOut = page.getByRole('button', { name: 'Sign out' })
+    await expect(signOut).toBeVisible()
+    // Tab from the Feedback link (the stop before it), like a keyboard user
+    await page.getByRole('link', { name: 'Feedback' }).focus()
+    await page.keyboard.press('Tab')
+    await expect(signOut).toBeFocused()
+    const signOutBottom = await signOut.evaluate(el => el.getBoundingClientRect().bottom)
+    const navTop = await page.getByRole('navigation', { name: 'Main' }).evaluate(el => el.getBoundingClientRect().top)
+    expect(signOutBottom).toBeLessThanOrEqual(navTop)
+  })
+
+  test('the add-drink sheet keeps keyboard focus inside and Escape closes it', async ({ page }) => {
+    await page.goto('/')
+    const other = page.getByRole('button', { name: 'Log another drink, with size and time' })
+    await other.focus()
+    await page.keyboard.press('Enter')
+    const sheet = page.getByRole('dialog', { name: 'Add a drink' })
+    await expect(sheet).toBeFocused()
+
+    // Shift+Tab from the first control wraps around inside the sheet, never to the dimmed page
+    await page.keyboard.press('Tab')
+    await expect(page.getByRole('radio', { name: 'Beer' })).toBeFocused()
+    for (let i = 0; i < 12; i++) {
+      await page.keyboard.press('Shift+Tab')
+      expect(await page.evaluate(() => !document.activeElement?.closest('#app'))).toBe(true)
+    }
+
+    await page.keyboard.press('Escape')
+    await expect(sheet).toBeHidden()
+    await expect(other).toBeFocused()
+    expect(backend.drinks).toEqual([])
+  })
 })
