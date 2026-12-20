@@ -9,21 +9,96 @@ import { addDays } from '../netlify/functions/lib/localDay.mjs'
 const TZ = 'Europe/Amsterdam' // same as timezoneId in playwright.config.js
 const today = () => todayFor(TZ)
 
+// e2e1220: no sign-in wall. Signed out, the app works on the device's own storage
+// and never calls the functions (so the paid AI coach can't be reached either).
 test.describe('signed out', () => {
+  let functionCalls
+  let consoleErrors
+
   test.beforeEach(async ({ page }) => {
+    functionCalls = []
+    consoleErrors = []
     await page.route(url => url.hostname !== 'localhost', route => route.abort())
+    page.on('request', request => {
+      if (request.url().includes('/.netlify/functions/')) functionCalls.push(request.url())
+    })
+    // The route above aborts every outside request (e.g. Google's sign-in helper that
+    // /login loads), which Chromium reports as "Failed to load resource"; that is
+    // the test's own doing, any other error is the app's
+    page.on('console', message => {
+      if (message.type() === 'error' && !message.text().startsWith('Failed to load resource: net::ERR_FAILED')) consoleErrors.push(message.text())
+    })
+    page.on('pageerror', error => consoleErrors.push(error.message))
   })
 
-  test('the app sends a visitor to the sign-in page', async ({ page }) => {
+  test.afterEach(() => {
+    expect(functionCalls).toEqual([])
+    expect(consoleErrors).toEqual([])
+  })
+
+  test('a visitor lands on the app itself, not on a sign-in page', async ({ page }) => {
     await page.goto('/')
-    await expect(page).toHaveURL(/\/login/)
+    await expect(page).toHaveURL(/\/$/)
+    await expect(page.getByRole('heading', { level: 1, name: 'Today' })).toBeVisible()
+    await expect(page.getByRole('heading', { name: 'Track your drinking and cut down' })).toBeVisible()
+    await expect(page.getByText('no account needed: what you log stays on this device')).toBeVisible()
+    await expect(page.getByRole('link', { name: 'Today' })).toBeVisible() // bottom nav
+    // A first visit doesn't ask about a "yesterday" the visitor never had
+    await expect(page.getByText('Yesterday has nothing logged')).toHaveCount(0)
+    await expect(page).toHaveTitle('DrinkTracker: free app to track your drinking and cut down')
+  })
+
+  test('one tap logs a beer on this device; it stays after a reload and shows in Log and Insights', async ({ page }) => {
+    await page.goto('/')
+    await page.getByRole('button', { name: 'Log a beer, 1 drink' }).click()
+    await expect(page.getByText('1 drink today')).toBeVisible()
+    await expect(page.getByText('Beer logged')).toBeVisible()
+
+    const stored = await page.evaluate(() => JSON.parse(localStorage.getItem('drinktracker-device-data')))
+    expect(stored.drinks).toMatchObject([{ drink_type: 'beer', std_drinks: 1 }])
+
+    await page.reload()
+    await expect(page.getByText('1 drink today')).toBeVisible()
+    // Not a first visit any more: no intro card
+    await expect(page.getByRole('heading', { name: 'Track your drinking and cut down' })).toHaveCount(0)
+
+    await page.getByRole('link', { name: 'Log' }).click()
+    await expect(page.getByText('Today · 1 drink')).toBeVisible()
+    await expect(page.getByRole('button', { name: /^Edit Beer at/ })).toBeVisible()
+
+    await page.getByRole('link', { name: 'Insights' }).click()
+    await expect(page.getByRole('heading', { level: 1, name: 'Insights' })).toBeVisible()
+    await expect(page.getByText('Per week')).toBeVisible()
+  })
+
+  test('the AI coach asks for a sign-in instead of calling the server', async ({ page }) => {
+    await page.goto('/')
+    const signIn = page.getByRole('link', { name: 'Sign in to ask the coach' })
+    await expect(signIn).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Ask the coach' })).toHaveCount(0)
+    await signIn.click()
+    await expect(page).toHaveURL(/\/login\?redirect=\/$/)
     await expect(page.getByRole('button', { name: 'Continue with Google' })).toBeVisible()
+    await page.getByRole('link', { name: 'Use it without signing in' }).click()
+    await expect(page).toHaveURL(/\/$/)
+  })
+
+  test('Me says the data stays on this device and offers a sign-in, no sign-out', async ({ page }) => {
+    await page.goto('/me')
+    await expect(page.getByText('Not signed in · your data stays on this device')).toBeVisible()
+    await expect(page.getByRole('link', { name: /Sign in with Google/ })).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Sign out' })).toHaveCount(0)
+    // A goal set while signed out is kept on the device
+    await page.getByRole('button', { name: 'Raise daily limit' }).click()
+    await expect(page.getByText('1 drinks', { exact: true })).toBeVisible()
+    await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('drinktracker-device-data') || '{}').goals?.daily_limit)).toBe(1)
   })
 
   test('the privacy page opens without signing in', async ({ page }) => {
     await page.goto('/privacy')
     await expect(page.getByRole('heading', { level: 1, name: 'Privacy' })).toBeVisible()
     await expect(page).toHaveURL(/\/privacy$/)
+    await expect(page.getByText('kept only in this browser on your device')).toBeVisible()
   })
 })
 
@@ -38,6 +113,25 @@ test.describe('signed in', () => {
   // A call the fake doesn't know means the app asks for something new: update the fake
   test.afterEach(() => {
     expect(backend.unexpected).toEqual([])
+  })
+
+  // e2e1220: drinks and goals logged before signing in end up in the account
+  test('what was logged on this device before signing in moves to the account', async ({ page }) => {
+    const drinkAt = new Date(Date.now() - 10 * 60000).toISOString()
+    await page.addInitScript(({ drinkAt }) => {
+      if (sessionStorage.getItem('seeded')) return // once, not again after the move
+      sessionStorage.setItem('seeded', '1')
+      localStorage.setItem('drinktracker-device-data', JSON.stringify({
+        drinks: [{ id: 'local-a', created_at: drinkAt, tz: 'Europe/Amsterdam', drink_type: 'wine', std_drinks: 1.5, size: 'large', trigger: 'Social', mood: null, note: 'dinner', location: null, company: null }],
+        afDays: [], goals: { weekly_limit: null, daily_limit: 2, af_days_goal: null }, settings: {}, triggers: [], reflections: [],
+      }))
+    }, { drinkAt })
+    await page.goto('/')
+    // Today already shows it: the move runs before the screen loads
+    await expect(page.getByText('0.5 left before your limit')).toBeVisible()
+    expect(backend.drinks).toMatchObject([{ drink_type: 'wine', std_drinks: 1.5, size: 'large', trigger: 'Social', note: 'dinner' }])
+    expect(backend.goals.daily_limit).toBe(2)
+    expect(await page.evaluate(() => localStorage.getItem('drinktracker-device-data'))).toBeNull()
   })
 
   test('a new user sees an empty day and the three quick drinks', async ({ page }) => {

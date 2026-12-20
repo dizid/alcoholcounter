@@ -3,6 +3,7 @@ import { onAuthStateChanged } from 'firebase/auth'
 import { auth } from './firebase'
 import { useUserStore } from './stores/user'
 import { applyPageMeta } from './lib/pageMeta'
+import { moveDeviceDataToAccount } from './services/deviceSync'
 
 // Lazy load views for code splitting
 // T-0588: Today / Log / Insights / Me replace the old tracker and dashboard pages.
@@ -97,6 +98,10 @@ router.beforeEach(async (to, from, next) => {
   // Keep the Pinia store in sync
   const userStore = useUserStore()
   if (user && !userStore.user) userStore.setUser(user)
+
+  // Signed in with data still on this device (the move at sign-in stopped early):
+  // move it first, so the screen shows it. Instant when the device holds nothing.
+  if (user) await moveDeviceDataToAccount()
 
   next()
 })

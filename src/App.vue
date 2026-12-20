@@ -14,7 +14,6 @@ import { useUserStore } from './stores/user'
 import { onAuthStateChanged } from 'firebase/auth'
 import { auth } from './firebase'
 import { addDrinkLog } from './services/db'
-import { moveDeviceDataToAccount } from './services/deviceSync'
 import BottomNav from './components/ui/BottomNav.vue'
 import ConsentBanner from './components/ConsentBanner.vue'
 import { useRoute } from 'vue-router'
@@ -42,9 +41,6 @@ onMounted(() => {
   unsubscribeAuth = onAuthStateChanged(auth, async (user) => {
     userStore.setUser(user)
     if (user) {
-      // e2e1220: anything logged on this device before signing in goes to the
-      // account (the sign-in page already did it; this retries what was left)
-      moveDeviceDataToAccount()
       setupNotifications()
     } else {
       // Clear notification interval when user logs out
