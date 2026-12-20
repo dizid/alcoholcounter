@@ -1,13 +1,18 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<!-- Only the public pages (T-0636, Nov 20 2026). "/" and the app screens need a sign-in
-     and send visitors to /login, so they are not listed. -->
+<!-- Only the public pages (T-0636, Nov 20 2026). e2e1220 (Dec 20 2026): "/" no longer
+     needs a sign-in and is the page visitors land on, so it is listed; the other app
+     screens are not landing pages and stay out. -->
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+  <url>
+    <loc>https://alcohol.dizid.com/</loc>
+    <lastmod>2026-12-20</lastmod>
+  </url>
   <url>
     <loc>https://alcohol.dizid.com/login</loc>
     <lastmod>2026-11-20</lastmod>
   </url>
   <url>
     <loc>https://alcohol.dizid.com/privacy</loc>
-    <lastmod>2026-11-17</lastmod>
+    <lastmod>2026-12-20</lastmod>
   </url>
 </urlset>

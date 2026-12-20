@@ -3,13 +3,15 @@
      Neon Postgres in AWS ap-southeast-1 (Singapore), Firebase Auth (Google sign-in),
      xAI for the coach (after consent), Google Analytics (after consent),
      Netlify hosting + Blobs AI counters, Google Forms for feedback.
+     e2e1220 (Dec 20 2026): the app works without signing in; then the data stays in the
+     browser (localStorage, services/localDb.js) and moves to the account on sign-in.
      Keep this page true: update it whenever the app starts sending data somewhere new. -->
 <template>
   <div class="screen privacy">
     <header class="screen-head">
       <router-link to="/" class="back">← DrinkTracker</router-link>
       <h1>Privacy</h1>
-      <div class="date">Last updated 20 November 2026</div>
+      <div class="date">Last updated 20 December 2026</div>
     </header>
 
     <section>
@@ -17,7 +19,8 @@
       <p>
         DrinkTracker stores what you log so it can show your progress. What you log is about your health, so we
         keep it to the app's purpose: no ads, no selling, no sharing for marketing. Nothing goes to the AI coach
-        or to Google Analytics unless you say yes.
+        or to Google Analytics unless you say yes. You can use it without an account: then what you log stays on
+        your device and never reaches us.
       </p>
     </section>
 
@@ -31,9 +34,16 @@
 
     <section>
       <h2>What we store</h2>
+      <p>
+        <strong>Without signing in:</strong> what you log, your goals and settings, and what you save in the
+        exercises are kept only in this browser on your device (its local storage). We don't receive them.
+        Clearing this site's data in your browser deletes them. When you sign in with Google, they move to your
+        account and are then stored as described below.
+      </p>
+      <p>When you sign in:</p>
       <ul>
-        <li><strong>Your account:</strong> you sign in with Google. Google Firebase Authentication keeps your Google
-          email address, name, profile photo link and a user ID.</li>
+        <li><strong>Your account:</strong> signing in is optional and works with Google. Google Firebase
+          Authentication keeps your Google email address, name, profile photo link and a user ID.</li>
         <li><strong>What you log:</strong> each drink (type, size, standard drinks, time) and, if you add them, the
           place, company, mood, trigger and note; the days you mark as alcohol-free.</li>
         <li><strong>Exercises:</strong> only what you choose to save there: a reflection after the breathing or urge
@@ -50,7 +60,7 @@
     <section>
       <h2>The AI coach (xAI)</h2>
       <p>
-        The coach is only asked when you tap "Ask the coach", and the first time we ask your OK. It then sends xAI
+        The coach needs a sign-in. It is only asked when you tap "Ask the coach", and the first time we ask your OK. It then sends xAI
         (the company behind Grok, in the United States) your standard drinks per day for the last 30 days, and how
         often you logged each place, company, drink type, mood and trigger. It never sends your name, email, notes
         or what you save in the exercises. xAI
