@@ -40,6 +40,12 @@ export async function logout() {
   await signOut(auth)
 }
 
+// True when someone is signed in. Signed out, the app keeps data on the device
+// (services/localDb.js) instead of calling the server (e2e1220).
+export function isSignedIn() {
+  return Boolean(auth.currentUser)
+}
+
 export async function getIdToken() {
   const user = auth.currentUser
   if (!user) throw new Error('Not authenticated')

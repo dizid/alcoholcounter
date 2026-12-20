@@ -8,6 +8,7 @@ const { mockGetIdToken } = vi.hoisted(() => ({
 
 vi.mock('../../firebase', () => ({
   getIdToken: mockGetIdToken,
+  isSignedIn: () => true, // these tests cover the server calls (signed in)
 }))
 
 import {

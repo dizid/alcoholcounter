@@ -23,6 +23,8 @@ vi.mock('../firebase', () => ({
   prepareGoogleSignIn: vi.fn(),
   logout: vi.fn().mockResolvedValue(),
   getIdToken: vi.fn().mockResolvedValue('mock-firebase-token'),
+  // e2e1220: signed in unless a test clears mockAuth.currentUser
+  isSignedIn: () => Boolean(mockAuth.currentUser),
 }))
 
 // Mock firebase/app

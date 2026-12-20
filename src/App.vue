@@ -14,6 +14,7 @@ import { useUserStore } from './stores/user'
 import { onAuthStateChanged } from 'firebase/auth'
 import { auth } from './firebase'
 import { addDrinkLog } from './services/db'
+import { moveDeviceDataToAccount } from './services/deviceSync'
 import BottomNav from './components/ui/BottomNav.vue'
 import ConsentBanner from './components/ConsentBanner.vue'
 import { useRoute } from 'vue-router'
@@ -21,10 +22,10 @@ import { useRoute } from 'vue-router'
 const userStore = useUserStore()
 const route = useRoute()
 
-// The nav shows for signed-in users, not on the sign-in page.
+// The nav shows on every page but the sign-in page; signed out too (e2e1220).
 // T-0623: only once the first route has resolved (route.matched is empty before),
 // otherwise it briefly lit up "Today" on every cold start of another tab.
-const showNav = computed(() => Boolean(userStore.user) && route.matched.length > 0 && route.path !== '/login')
+const showNav = computed(() => route.matched.length > 0 && route.path !== '/login')
 
 // Provide a quick log trigger that MainTracker can listen to
 const quickLogTrigger = ref(0)
@@ -41,6 +42,9 @@ onMounted(() => {
   unsubscribeAuth = onAuthStateChanged(auth, async (user) => {
     userStore.setUser(user)
     if (user) {
+      // e2e1220: anything logged on this device before signing in goes to the
+      // account (the sign-in page already did it; this retries what was left)
+      moveDeviceDataToAccount()
       setupNotifications()
     } else {
       // Clear notification interval when user logs out

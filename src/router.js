@@ -17,23 +17,35 @@ const PrivacyView = () => import('./views/PrivacyView.vue')
 const NotFoundView = () => import('./views/NotFoundView.vue')
 
 // meta.title / meta.fullTitle / meta.description feed the tab title and search
-// snippet (src/lib/pageMeta.js). Only /login and /privacy are public, so only those
-// two need a real description; they are also the two pages in public/sitemap.xml.
+// snippet (src/lib/pageMeta.js). e2e1220: the app screens (meta.app) are open to
+// everyone; signed out, the data stays on the device (services/localDb.js) and a
+// Google sign-in is only asked for sync across devices and the AI coach.
+// "/" is the page visitors land on, so it carries the app's full title; it,
+// /login and /privacy are the pages in public/sitemap.xml.
 const routes = [
-  { path: '/', component: TodayView, meta: { requiresAuth: true, title: 'Today' } },
-  { path: '/log', component: LogView, meta: { requiresAuth: true, title: 'Log' } },
-  { path: '/insights', component: InsightsView, meta: { requiresAuth: true, title: 'Insights' } },
-  { path: '/me', component: MeView, meta: { requiresAuth: true, title: 'Me' } },
+  {
+    path: '/',
+    component: TodayView,
+    meta: {
+      app: true,
+      title: 'Today',
+      fullTitle: 'DrinkTracker: free app to track your drinking and cut down',
+    },
+  },
+  { path: '/log', component: LogView, meta: { app: true, title: 'Log' } },
+  { path: '/insights', component: InsightsView, meta: { app: true, title: 'Insights' } },
+  { path: '/me', component: MeView, meta: { app: true, title: 'Me' } },
   // Old address of the dashboard (bookmarks)
   { path: '/dashboard', redirect: '/insights' },
-  { path: '/feedback', component: Feedback, meta: { requiresAuth: true, title: 'Feedback' } },
-  { path: '/about-tracker', component: AboutTracker, meta: { requiresAuth: true, title: 'About' } },
+  { path: '/feedback', component: Feedback, meta: { app: true, title: 'Feedback' } },
+  { path: '/about-tracker', component: AboutTracker, meta: { app: true, title: 'About' } },
   {
     path: '/login',
     component: Login,
     meta: {
-      requiresAuth: false,
-      fullTitle: 'DrinkTracker: free app to track your drinking and cut down',
+      title: 'Sign in',
+      description:
+        'Sign in to DrinkTracker with Google to keep your drinks on all your devices and to use the optional AI coach. You can also use it without signing in.',
     },
   },
   // Privacy notice (T-0609): open to everyone, linked from sign-in, Me and the consent banner
@@ -41,7 +53,6 @@ const routes = [
     path: '/privacy',
     component: PrivacyView,
     meta: {
-      requiresAuth: false,
       title: 'Privacy',
       description:
         'What DrinkTracker stores, where it is kept, and what the AI coach and Google Analytics receive (only after you say yes). No ads, nothing sold.',
@@ -53,7 +64,7 @@ const routes = [
   {
     path: '/:pathMatch(.*)*',
     component: NotFoundView,
-    meta: { requiresAuth: false, title: 'Page not found', noindex: true },
+    meta: { title: 'Page not found', noindex: true },
   },
 ]
 
@@ -72,23 +83,20 @@ function waitForAuth() {
   })
 }
 
-// Auth guard: redirect to login if not authenticated
+// App screens: wait until Firebase knows whether someone is signed in, so each
+// screen reads the right place (the account, or this device when signed out).
+// Nobody is sent to /login any more (e2e1220).
 router.beforeEach(async (to, from, next) => {
-  if (!to.meta.requiresAuth) {
+  if (!to.meta.app) {
     next()
     return
   }
 
   const user = await waitForAuth()
 
-  if (!user) {
-    next({ path: '/login', query: { redirect: to.fullPath } })
-    return
-  }
-
   // Keep the Pinia store in sync
   const userStore = useUserStore()
-  if (!userStore.user) userStore.setUser(user)
+  if (user && !userStore.user) userStore.setUser(user)
 
   next()
 })
