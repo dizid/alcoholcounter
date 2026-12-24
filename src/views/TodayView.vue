@@ -12,6 +12,17 @@
 
     <!-- T-0623: nothing below shows before the first load, so no "0 today" flash -->
     <template v-if="loaded">
+    <!-- e2e1220: a first-time visitor (signed out, nothing logged yet) lands here,
+         so say what the app is and that no account is needed -->
+    <section v-if="showIntro" class="card section intro" aria-labelledby="intro-title">
+      <h2 id="intro-title" class="intro-title">Track your drinking and cut down</h2>
+      <p class="intro-text">
+        Free, private, no ads, no account needed: what you log stays on this device.
+        Sign in with Google to keep it on all your devices and to ask the AI coach.
+      </p>
+      <router-link to="/login?redirect=/" class="btn-2 intro-sign-in">Sign in with Google</router-link>
+    </section>
+
     <!-- Yesterday had nothing logged: ask once whether it was alcohol-free -->
     <div v-if="askYesterday" class="card section ask">
       <p>Yesterday has nothing logged. Was it alcohol-free?</p>
@@ -85,6 +96,8 @@
           </button>
         </div>
       </div>
+      <!-- e2e1220: the coach is a paid AI, so it needs a sign-in (the server refuses calls without one) -->
+      <router-link v-else-if="!signedIn" to="/login?redirect=/" class="btn-2 ask-coach">Sign in to ask the coach</router-link>
       <button v-else type="button" class="btn-2 ask-coach" :disabled="coachLoading" @click="onAskCoach">
         {{ coachLoading ? 'Thinking…' : coachAnswer ? 'Ask again' : 'Ask the coach' }}
       </button>
@@ -115,6 +128,8 @@ import { getGrokAdvice } from '../services/grok'
 import { addDays, longDate, formatStd, drinksLabel } from '../lib/day'
 import { DEFAULT_QUICK_DRINKS, typeLabel, iconFor } from '../lib/drinks'
 import { todayThought, splitAdvice } from '../lib/coach'
+import { useUserStore } from '../stores/user'
+import { hasDeviceData } from '../services/localDb'
 
 // ---- State ----
 const days = ref([])          // local days from Monday-1 to Sunday: [{ day, std, count, af }]
@@ -131,6 +146,12 @@ const coachLoading = ref(false)
 const coachError = ref('')
 const consentOpen = ref(false) // T-0609: the "OK to send to xAI?" box
 let toastTimer = null
+
+// e2e1220: signed out, everything is kept on this device
+const userStore = useUserStore()
+const signedIn = computed(() => Boolean(userStore.user))
+const newVisitor = ref(false) // signed out and nothing on this device yet (set at each load)
+const showIntro = computed(() => !signedIn.value && newVisitor.value)
 
 // Today in the phone's own time zone ("YYYY-MM-DD")
 function localToday() {
@@ -160,7 +181,8 @@ const weekStd = computed(() => weekDays.value.reduce((sum, d) => sum + d.std, 0)
 const afThisWeek = computed(() => weekDays.value.filter(d => d.af).length)
 const showNothingToday = computed(() => days.value.length > 0 && todayEntry.value.count === 0 && !todayAf.value)
 const askYesterday = computed(() => {
-  if (!days.value.length || yesterdayDismissed.value) return false
+  // A first-time visitor has no "yesterday" to confirm yet (e2e1220)
+  if (!days.value.length || yesterdayDismissed.value || newVisitor.value) return false
   const y = dayEntry(yesterday.value)
   return y.count === 0 && !y.af
 })
@@ -192,6 +214,7 @@ const thought = computed(() => todayThought({
 async function load() {
   loadError.value = ''
   today.value = localToday()
+  newVisitor.value = !signedIn.value && !hasDeviceData()
   try {
     const [daysResult, goalsResult] = await Promise.all([
       getDays(addDays(monday.value, -1), addDays(monday.value, 6)),
@@ -385,6 +408,11 @@ onBeforeUnmount(() => {
 .coach-consent-buttons { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 
 .ask p { margin-bottom: 12px; }
+
+.intro-title { font-size: 20px; line-height: 1.3; margin: 0 0 8px; }
+.intro .intro-text { font-size: 15px; line-height: 1.5; color: var(--muted); margin: 0 0 16px; }
+.intro-sign-in { text-decoration: none; }
+a.ask-coach { text-decoration: none; }
 .ask-buttons { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 
 @media (prefers-reduced-motion: reduce) { .tile { transition: none; } }

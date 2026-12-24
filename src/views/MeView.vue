@@ -6,8 +6,15 @@
   <div class="screen">
     <header class="screen-head me-head">
       <h1>Me</h1>
-      <div class="date">Signed in with Google<template v-if="maskedEmail"> · {{ maskedEmail }}</template></div>
+      <div v-if="signedIn" class="date">Signed in with Google<template v-if="maskedEmail"> · {{ maskedEmail }}</template></div>
+      <div v-else class="date">Not signed in · your data stays on this device</div>
     </header>
+
+    <!-- e2e1220: signed out, the one place to sign in (sync across devices + the AI coach) -->
+    <router-link v-if="!signedIn" to="/login?redirect=/me" class="r row-button first sign-in-row">
+      <div class="txt">Sign in with Google<small>Keep your drinks on all your devices and ask the AI coach. What's on this device moves to your account</small></div>
+      <span class="val"><AppIcon name="chev" /></span>
+    </router-link>
 
     <p v-if="error" class="error-text" role="alert">{{ error }}</p>
 
@@ -66,7 +73,7 @@
     <h2 class="group sr-only">More</h2>
     <router-link to="/about-tracker" class="r row-button first"><span>About</span><span class="val"><AppIcon name="chev" /></span></router-link>
     <router-link to="/feedback" class="r row-button"><span>Feedback</span><span class="val"><AppIcon name="chev" /></span></router-link>
-    <button type="button" class="r row-button" @click="signOut"><span>Sign out</span><span class="val"></span></button>
+    <button v-if="signedIn" type="button" class="r row-button" @click="signOut"><span>Sign out</span><span class="val"></span></button>
   </div>
 </template>
 
@@ -98,6 +105,8 @@ const quickDraft = ref([])
 const savingQuick = ref(false)
 const exporting = ref(false)
 let goalTimer = null
+
+const signedIn = computed(() => Boolean(userStore.user))
 
 // m•••@gmail.com
 const maskedEmail = computed(() => {
@@ -222,6 +231,7 @@ onMounted(load)
   border-bottom: 1px solid var(--line); text-align: left; color: var(--ink); text-decoration: none;
 }
 .r.first { border-top: 1px solid var(--line); margin-top: 24px; }
+.sign-in-row { margin-top: 16px; }
 .val { color: var(--muted); display: flex; align-items: center; gap: 6px; white-space: nowrap; }
 .val .i { width: 16px; height: 16px; }
 .down { transform: rotate(90deg); }

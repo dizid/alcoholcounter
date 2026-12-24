@@ -1,4 +1,5 @@
-<!-- Login.vue — Google Sign-In only -->
+<!-- Login.vue — Google Sign-In only. e2e1220: the app works without it (data
+     stays on the device); signing in keeps it on every device and opens the AI coach. -->
 <template>
   <div class="container">
     <h1>DrinkTracker</h1>
@@ -17,9 +18,11 @@
       {{ redirectMessage }}
     </div>
 
-    <div class="divider">
-      <span>Sign in with</span>
-    </div>
+    <!-- e2e1220: why sign in, now that the app works without it -->
+    <p class="why">
+      Sign in to keep your drinks on all your devices and to ask the AI coach.
+      What you logged on this device moves to your account.
+    </p>
 
     <button class="google-button" @click="handleGoogleLogin" :disabled="isLoading">
       <svg class="google-icon" width="18" height="18" viewBox="0 0 18 18" fill="none" xmlns="http://www.w3.org/2000/svg">
@@ -34,6 +37,8 @@
 
     <p v-if="error" class="error" role="alert" aria-live="assertive">{{ error }}</p>
 
+    <router-link :to="redirectPath" class="skip">Use it without signing in</router-link>
+
     <!-- T-0609: what happens with your data, readable before signing in -->
     <p class="privacy-note">What happens with your data: <router-link to="/privacy">Privacy</router-link></p>
   </div>
@@ -43,13 +48,14 @@
 import { ref, onMounted, onBeforeUnmount } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
 import { loginWithProvider, prepareSignIn } from '../services/auth'
+import { moveDeviceDataToAccount } from '../services/deviceSync'
 
 const router = useRouter()
 const route = useRoute()
 const error = ref('')
 const isLoading = ref(false)
 const redirectMessage = ref('')
-const redirectPath = ref('/')
+const redirectPath = ref('/')  // where to go after signing in, or when skipping it
 let warmUpFrame = 0
 let warmUpTimer = 0
 
@@ -57,8 +63,10 @@ onMounted(() => {
   if (route.query.error === 'session_expired') {
     redirectMessage.value = route.query.message || 'Your session has expired. Please log in again.'
   }
-  if (route.query.redirect) {
-    redirectPath.value = route.query.redirect
+  // Only paths inside this site (never "//other.site" or a full address)
+  const redirect = route.query.redirect
+  if (typeof redirect === 'string' && redirect.startsWith('/') && !redirect.startsWith('//')) {
+    redirectPath.value = redirect
   }
   // T-0636: load Google's sign-in helper right after this page is drawn (not at app
   // start), so the page shows sooner and the popup is ready before the tap
@@ -77,6 +85,9 @@ async function handleGoogleLogin() {
   error.value = ''
   try {
     await loginWithProvider()
+    // e2e1220: what was logged on this device goes to the account first, so the
+    // next screen shows it (never throws; anything left is retried at app start)
+    await moveDeviceDataToAccount()
     // onAuthStateChanged in App.vue updates the store; router guard resolves
     router.push(redirectPath.value || '/')
   } catch (err) {
@@ -123,23 +134,10 @@ h1 { font-size: 32px; }
 .privacy-note { margin-top: 24px; font-size: 14px; }
 .privacy-note a { color: var(--drink); text-decoration: underline; }
 
-.divider {
-  display: flex;
-  align-items: center;
-  margin: 8px 0;
-  color: var(--muted);
-}
-
-.divider::before,
-.divider::after {
-  content: '';
-  flex: 1;
-  height: 1px;
-  background: var(--line);
-}
-
-.divider span {
-  padding: 0 1rem;
-  font-size: 0.875rem;
+.container > p.why { margin-top: 8px; font-size: 15px; }
+/* "Use it without signing in": a plain text link, 44 px tap height */
+.skip {
+  display: flex; align-items: center; justify-content: center; min-height: 44px;
+  color: var(--drink); font-weight: 500; text-decoration: underline;
 }
 </style>

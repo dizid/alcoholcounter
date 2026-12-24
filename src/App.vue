@@ -21,10 +21,10 @@ import { useRoute } from 'vue-router'
 const userStore = useUserStore()
 const route = useRoute()
 
-// The nav shows for signed-in users, not on the sign-in page.
+// The nav shows on every page but the sign-in page; signed out too (e2e1220).
 // T-0623: only once the first route has resolved (route.matched is empty before),
 // otherwise it briefly lit up "Today" on every cold start of another tab.
-const showNav = computed(() => Boolean(userStore.user) && route.matched.length > 0 && route.path !== '/login')
+const showNav = computed(() => route.matched.length > 0 && route.path !== '/login')
 
 // Provide a quick log trigger that MainTracker can listen to
 const quickLogTrigger = ref(0)
