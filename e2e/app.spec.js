@@ -9,6 +9,22 @@ import { addDays } from '../netlify/functions/lib/localDay.mjs'
 const TZ = 'Europe/Amsterdam' // same as timezoneId in playwright.config.js
 const today = () => todayFor(TZ)
 
+// T-1314: change two quick drinks in Me, Save, reload, and check the Today tiles
+async function saveQuickDrinksAndReload(page) {
+  await page.goto('/me')
+  await page.getByRole('button', { name: 'My quick drinks' }).click()
+  await page.getByLabel('Tile 1 type').selectOption('wine')
+  await page.getByLabel('Tile 1 size').selectOption('large')
+  await page.getByLabel('Tile 3 type').selectOption('other')
+  await page.getByRole('button', { name: 'Save quick drinks' }).click()
+  await expect(page.getByRole('button', { name: 'Save quick drinks' })).toHaveCount(0)
+  await page.reload()
+  await expect(page.getByRole('button', { name: 'My quick drinks' })).toContainText('Wine, Wine, Other')
+  await page.getByRole('link', { name: 'Today' }).click()
+  await expect(page.getByRole('button', { name: 'Log a wine, 1.8 drinks' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Log a other, 1 drink' })).toBeVisible()
+}
+
 // e2e1220: no sign-in wall. Signed out, the app works on the device's own storage
 // and never calls the functions (so the paid AI coach can't be reached either).
 test.describe('signed out', () => {
@@ -69,6 +85,10 @@ test.describe('signed out', () => {
     await page.getByRole('link', { name: 'Insights' }).click()
     await expect(page.getByRole('heading', { level: 1, name: 'Insights' })).toBeVisible()
     await expect(page.getByText('Per week')).toBeVisible()
+  })
+
+  test('saved quick drinks stay after a reload and show on Today', async ({ page }) => {
+    await saveQuickDrinksAndReload(page)
   })
 
   test('the AI coach asks for a sign-in instead of calling the server', async ({ page }) => {
@@ -142,6 +162,11 @@ test.describe('signed in', () => {
     await expect(page.getByRole('button', { name: 'Log a beer, 1 drink' })).toBeVisible()
     await expect(page.getByRole('button', { name: 'Log a wine, 1.2 drinks' })).toBeVisible()
     await expect(page.getByRole('button', { name: 'Log a spirit, 1 drink' })).toBeVisible()
+  })
+
+  test('saved quick drinks stay after a reload and show on Today (account)', async ({ page }) => {
+    await saveQuickDrinksAndReload(page)
+    expect(backend.goals.settings.quickDrinks).toEqual([{ type: 'wine', std: 1.8 }, { type: 'wine', std: 1.2 }, { type: 'other', std: 1 }])
   })
 
   test('one tap logs a beer, and Undo takes it back', async ({ page }) => {

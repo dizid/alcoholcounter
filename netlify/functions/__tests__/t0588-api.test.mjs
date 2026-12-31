@@ -48,12 +48,13 @@ describe('api-drinks fields', () => {
   it('POST saves std_drinks (default 1) and records a new time zone once', async () => {
     mockSql
       .mockResolvedValueOnce([])           // SELECT settings: no history yet
+      .mockResolvedValueOnce([])           // saveSettings: read
       .mockResolvedValueOnce([])           // upsert tzHistory
       .mockResolvedValueOnce([{ id: 'd1', std_drinks: '1.00' }]) // INSERT
     const res = await drinks.handler(makeEvent('POST', { drink_type: 'beer', tz: 'Asia/Bangkok' }))
     expect(res.statusCode).toBe(201)
-    expect(mockSql).toHaveBeenCalledTimes(3)
-    const insertValues = mockSql.mock.calls[2].slice(1)
+    expect(mockSql).toHaveBeenCalledTimes(4)
+    const insertValues = mockSql.mock.calls[3].slice(1)
     expect(insertValues).toContain(1)
     expect(insertValues).toContain('beer')
   })

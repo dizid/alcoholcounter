@@ -1,14 +1,14 @@
 // The user's time-zone history (T-0588), kept in user_goals.settings.tzHistory.
 // The app sends the phone's time zone (?tz= or body.tz); a change is recorded
 // once, so drinks keep the local day of the place they were logged in.
+import { normalizeSettings, saveSettings } from './settings.mjs'
 import { cleanTimeZone, isValidTimeZone, withTimeZone, localDate, addDays, drinkDay } from './localDay.mjs'
 
 // Reads the history and records `clientTz` when it is new.
 // Returns { history, tz } where tz is the zone to use for "today".
 export async function getUserTime(sql, userId, clientTz) {
   const rows = await sql`SELECT settings FROM user_goals WHERE user_id = ${userId}`
-  const settings = rows[0]?.settings && typeof rows[0].settings === 'object' ? rows[0].settings : {}
-  const history = Array.isArray(settings.tzHistory) ? settings.tzHistory : []
+  const history = normalizeSettings(rows[0]?.settings).tzHistory ?? []
 
   const latest = history.length ? history[history.length - 1].tz : undefined
   if (!isValidTimeZone(clientTz)) return { history, tz: cleanTimeZone(latest) }
@@ -16,14 +16,7 @@ export async function getUserTime(sql, userId, clientTz) {
 
   // A new zone (first visit or travel): record it from now on.
   const updated = withTimeZone(history, clientTz)
-  const historyJson = JSON.stringify(updated)
-  await sql`
-    INSERT INTO user_goals (user_id, settings, updated_at)
-    VALUES (${userId}, jsonb_build_object('tzHistory', ${historyJson}::jsonb), now())
-    ON CONFLICT (user_id) DO UPDATE
-      SET settings = user_goals.settings || jsonb_build_object('tzHistory', ${historyJson}::jsonb),
-          updated_at = now()
-  `
+  await saveSettings(sql, userId, { tzHistory: updated })
   return { history: updated, tz: clientTz }
 }
 

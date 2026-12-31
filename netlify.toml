@@ -1,3 +1,10 @@
+# Files in /assets carry a content hash in their name, so a browser may keep them
+# (T-1314: they were re-checked with the server on every visit).
+[[headers]]
+  for = "/assets/*"
+  [headers.values]
+    Cache-Control = "public, max-age=31536000, immutable"
+
 [build]
   functions = "netlify/functions"
   command = "npm run build" # Adjust if your build command differs (e.g., 'vite build')

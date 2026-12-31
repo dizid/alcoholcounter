@@ -11,6 +11,10 @@
 - **Deploy**: laptop deploy only (Netlify Free plan build minutes): commit with `[skip netlify]` in the message, push, then `NETLIFY_SITE_ID=2679a0d3-65f8-4f20-a384-96964038f39e npx netlify deploy --build --prod` from a checkout with a real `node_modules`. Auto-builds on push are still ON for this site.
 - **Sign-in**: Firebase Auth, Google only (email/password and anonymous are disabled in Firebase). Since e2e1220 (branch `e2e1220/login-wall`, needs Marc's OK before go-live) sign-in is optional, see "No sign-in wall" below.
 
+## Saved settings + first load (T-1314, Dec 31 2026)
+- Pass JSON to `postgres` as `${text}::text::jsonb`, never `${text}::jsonb` (double-encoded: it turned `user_goals.settings` into a list and saved quick drinks / coach / consent were never read back). `lib/settings.mjs` normalizes such rows; the next save rewrites them clean. `settings-save.test.mjs` runs the real driver against PGlite.
+- TodayView is in the main bundle (landing page); `/assets/*` is cached as immutable.
+
 ## Product facts (kept by Claude, Nov 15 2026)
 - Users: 1 (Marc). AI advice = `netlify/functions/grok-proxy.mjs` (v2 function): signed-in users only, 2 request types (mainAdvice, mindfulnessTip), max 20 answers per user per UTC day and 150 for all users together (`lib/aiUsage.mjs`, Netlify Blobs store `ai-calls`, fails closed). Model name `grok-3`, which xAI serves as grok-4.3 (~$0.006 per answer).
 - `src/style.css` (theme variables, Plus Jakarta Sans, the reset meant to replace Pico CSS) is NOT imported anywhere; loading it changes the whole look (needs Marc's OK, see AI-COMPANY output/alcohol-overhaul-plan.md).

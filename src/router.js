@@ -5,9 +5,10 @@ import { useUserStore } from './stores/user'
 import { applyPageMeta } from './lib/pageMeta'
 import { moveDeviceDataToAccount } from './services/deviceSync'
 
-// Lazy load views for code splitting
+// Lazy load views for code splitting. Today is the landing page, so it ships with the
+// app (T-1314): as a separate chunk it only started downloading after the main file ran.
+import TodayView from './views/TodayView.vue'
 // T-0588: Today / Log / Insights / Me replace the old tracker and dashboard pages.
-const TodayView = () => import('./views/TodayView.vue')
 const LogView = () => import('./views/LogView.vue')
 const InsightsView = () => import('./views/InsightsView.vue')
 const MeView = () => import('./views/MeView.vue')

@@ -16,6 +16,7 @@
 import { verifyFirebaseToken } from './lib/auth.mjs'
 import { claimAiCall, PER_USER_DAILY_CAP } from './lib/aiUsage.mjs'
 import { getDb } from './lib/db.mjs'
+import { normalizeSettings } from './lib/settings.mjs'
 
 // requestType -> key of the answer in the response body (what the app reads)
 const RESPONSE_KEYS = { mainAdvice: 'advice', mindfulnessTip: 'response' }
@@ -41,8 +42,8 @@ const REFUSALS = {
 // on "I agree" and clears it when the coach is turned off in Me (T-0609).
 export async function hasAiConsent(userId) {
   const sql = getDb()
-  const rows = await sql`SELECT settings->>'aiConsentAt' AS consent_at FROM user_goals WHERE user_id = ${userId}`
-  return Boolean(rows[0]?.consent_at)
+  const rows = await sql`SELECT settings FROM user_goals WHERE user_id = ${userId}`
+  return Boolean(normalizeSettings(rows[0]?.settings).aiConsentAt)
 }
 
 // JSON of a user data field, cut to MAX_FIELD_CHARS so the prompt stays small.

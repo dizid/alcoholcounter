@@ -1,10 +1,11 @@
 // User goals and settings — GET (fetch), PUT (partial upsert)
 // T-0588: besides the weekly limit, a daily limit, an alcohol-free-days-per-week
-// goal and a few app settings (coach on/off, the 4 quick drinks, the size of a
+// goal and a few app settings (coach on/off, the 3 quick drinks, the size of a
 // standard drink, and since T-0609 the time of the user's AI consent). The time-zone history in settings is managed by lib/userTime.mjs
 // and is never returned or overwritten here.
 import { verifyFirebaseToken, json, preflight } from './lib/auth.mjs'
 import { getDb } from './lib/db.mjs'
+import { normalizeSettings, saveSettings } from './lib/settings.mjs'
 
 const LIMIT_FIELDS = { weekly_limit: 200, daily_limit: 50, af_days_goal: 7 }
 export const DRINK_TYPES = ['beer', 'wine', 'spirit', 'other']
@@ -57,7 +58,7 @@ export function readLimits(body) {
 
 // The public part of the settings (without the time-zone history)
 function publicSettings(settings) {
-  const { tzHistory, ...rest } = settings && typeof settings === 'object' ? settings : {}
+  const { tzHistory, ...rest } = normalizeSettings(settings)
   return rest
 }
 
@@ -98,18 +99,16 @@ export const handler = async (event) => {
         SELECT weekly_limit, daily_limit, af_days_goal FROM user_goals WHERE user_id = ${userId}
       `
       const merged = { weekly_limit: null, daily_limit: null, af_days_goal: null, ...rows[0], ...limits.values }
-      const settingsJson = JSON.stringify(settings.values)
-
       await sql`
-        INSERT INTO user_goals (user_id, weekly_limit, daily_limit, af_days_goal, settings, updated_at)
-        VALUES (${userId}, ${merged.weekly_limit}, ${merged.daily_limit}, ${merged.af_days_goal}, ${settingsJson}::jsonb, now())
+        INSERT INTO user_goals (user_id, weekly_limit, daily_limit, af_days_goal, updated_at)
+        VALUES (${userId}, ${merged.weekly_limit}, ${merged.daily_limit}, ${merged.af_days_goal}, now())
         ON CONFLICT (user_id) DO UPDATE
           SET weekly_limit = EXCLUDED.weekly_limit,
               daily_limit  = EXCLUDED.daily_limit,
               af_days_goal = EXCLUDED.af_days_goal,
-              settings     = user_goals.settings || EXCLUDED.settings,
               updated_at   = now()
       `
+      if (Object.keys(settings.values).length) await saveSettings(sql, userId, settings.values)
       return json({ ok: true })
     }
 
