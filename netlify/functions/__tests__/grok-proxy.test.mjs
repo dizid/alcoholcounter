@@ -52,7 +52,7 @@ describe('grok-proxy handler', () => {
     vi.clearAllMocks()
     mockVerify.mockResolvedValue('user-1')
     mockClaim.mockResolvedValue('ok')
-    mockSql.mockResolvedValue([{ consent_at: '2026-11-17T10:00:00.000Z' }])
+    mockSql.mockResolvedValue([{ settings: { aiConsentAt: '2026-11-17T10:00:00.000Z' } }])
     process.env.GROK_API_KEY = 'test-key'
     global.fetch = vi.fn().mockResolvedValue(xaiAnswer('Drink water between drinks.'))
     vi.spyOn(console, 'error').mockImplementation(() => {})
@@ -115,7 +115,7 @@ describe('grok-proxy handler', () => {
   })
 
   it('refuses users who never agreed to the coach, without counting or calling xAI', async () => {
-    mockSql.mockResolvedValue([{ consent_at: null }])
+    mockSql.mockResolvedValue([{ settings: { aiConsentAt: null } }])
     const res = await handler(makeEvent({ requestType: 'mainAdvice', userData: {} }))
     expect(res.statusCode).toBe(403)
     expect(JSON.parse(res.body).reason).toBe('no_consent')

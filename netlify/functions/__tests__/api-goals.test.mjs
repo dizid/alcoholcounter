@@ -82,10 +82,10 @@ describe('api-goals handler', () => {
     })
 
     it('should save valid settings', async () => {
-      mockSql.mockResolvedValueOnce([]).mockResolvedValueOnce([])
+      mockSql.mockResolvedValue([])
       const res = await handler(makeEvent('PUT', { settings: { coachOn: false, stdDrinkGrams: 10 } }))
       expect(res.statusCode).toBe(200)
-      expect(JSON.parse(mockSql.mock.calls[1][5])).toEqual({ coachOn: false, stdDrinkGrams: 10 })
+      expect(JSON.parse(mockSql.mock.calls[3][2])).toEqual({ coachOn: false, stdDrinkGrams: 10 })
     })
 
     it('should refuse bad limits and settings', async () => {
